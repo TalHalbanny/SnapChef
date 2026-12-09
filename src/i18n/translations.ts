@@ -15,15 +15,11 @@ export const translations = {
     username: "Username",
     noAccountRegister: "Don't have an account? Register now",
     missingSupabaseConfig:
-      "Missing Firebase configuration. Add VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID to a .env file.",
-    missingFirebaseConfig:
-      "Missing Firebase configuration. Add VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID to a .env file.",
+      "Missing Supabase configuration. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to a .env file.",
     rlsBlocked:
-      "Firestore blocked this write. Create a Firestore database and publish the project rules, then try again.",
+      "Supabase blocked this write (RLS). Run the SQL files from the supabase folder in the SQL Editor, then try again.",
     supabaseUnreachable:
-      "Cannot reach Firestore. Create the database under Databases & Storage > Firestore.",
-    firebaseUnreachable:
-      "Cannot reach Firestore. Create the database under Databases & Storage > Firestore.",
+      "Cannot reach Supabase. Check VITE_SUPABASE_URL and make sure the project is active.",
     password: "Password",
     connecting: "Connecting...",
     enterSnapChef: "Enter SnapChef",
@@ -124,15 +120,11 @@ export const translations = {
     username: "שם משתמש",
     noAccountRegister: "אין לכם חשבון? הירשמו עכשיו",
     missingSupabaseConfig:
-      "חסרה הגדרת Firebase. הוסיפו VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID ו-VITE_FIREBASE_APP_ID לקובץ .env.",
-    missingFirebaseConfig:
-      "חסרה הגדרת Firebase. הוסיפו VITE_FIREBASE_API_KEY, VITE_FIREBASE_PROJECT_ID ו-VITE_FIREBASE_APP_ID לקובץ .env.",
+      "חסרה הגדרת Supabase. הוסיפו VITE_SUPABASE_URL ו-VITE_SUPABASE_ANON_KEY לקובץ .env.",
     rlsBlocked:
-      "Firestore חסם את הכתיבה. צרו מסד Firestore ופרסמו את חוקי הפרויקט, ואז נסו שוב.",
+      "Supabase חסם את הכתיבה (RLS). הריצו את קבצי ה-SQL מתיקיית supabase בעורך ה-SQL, ואז נסו שוב.",
     supabaseUnreachable:
-      "לא ניתן להתחבר ל-Firestore. צרו את המסד תחת Databases & Storage > Firestore.",
-    firebaseUnreachable:
-      "לא ניתן להתחבר ל-Firestore. צרו את המסד תחת Databases & Storage > Firestore.",
+      "לא ניתן להתחבר ל-Supabase. בדקו את VITE_SUPABASE_URL וודאו שהפרויקט פעיל.",
     password: "סיסמה",
     connecting: "מתחבר...",
     enterSnapChef: "כניסה ל-SnapChef",

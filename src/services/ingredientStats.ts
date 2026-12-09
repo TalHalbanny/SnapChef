@@ -1,5 +1,4 @@
-import { addDoc, collection, getDocs, query, serverTimestamp, where } from "firebase/firestore";
-import { COLLECTIONS, getDb, isFirebaseConfigured } from "../firebase";
+import { TABLES, getSupabase, isSupabaseConfigured } from "../supabase";
 import { getLocalList, setLocalList } from "./localUserStore";
 import type { Ingredient } from "../types/recipe";
 
@@ -23,17 +22,19 @@ export function normalizeIngredientKey(name: string) {
 }
 
 export function isMissingUsageTableError(message: string) {
-  return message.includes("ingredient_usage");
+  return message.includes(TABLES.ingredientUsage);
 }
 
 function toIsoDate(value: unknown) {
-  if (value && typeof value === "object" && "toDate" in value && typeof value.toDate === "function") {
-    return (value as { toDate: () => Date }).toDate().toISOString();
+  const date = typeof value === "string" ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : new Date().toISOString();
+}
+
+async function insertUsageRows(rows: Omit<IngredientUsageRow, "id">[]) {
+  const { error } = await getSupabase().from(TABLES.ingredientUsage).insert(rows);
+  if (error) {
+    throw new Error(error.message);
   }
-  if (typeof value === "string") {
-    return value;
-  }
-  return new Date().toISOString();
 }
 
 export async function logIngredientUsage(username: string, ingredients: Ingredient[]) {
@@ -49,28 +50,21 @@ export async function logIngredientUsage(username: string, ingredients: Ingredie
 
   const unique = new Map(rows.map((item) => [item.key, item]));
   const now = new Date().toISOString();
-  const payload = [...unique.values()];
-
-  if (isFirebaseConfigured()) {
-    await Promise.all(
-      payload.map((item) =>
-        addDoc(collection(getDb(), COLLECTIONS.ingredientUsage), {
-          username: user,
-          ingredient_name: item.name,
-          ingredient_key: item.key,
-          used_at: serverTimestamp(),
-        }),
-      ),
-    );
-    return;
-  }
-
-  const localRows: IngredientUsageRow[] = payload.map((item, index) => ({
-    id: String(Date.now() + index),
+  const payload = [...unique.values()].map((item) => ({
     username: user,
     ingredient_name: item.name,
     ingredient_key: item.key,
     used_at: now,
+  }));
+
+  if (isSupabaseConfigured()) {
+    await insertUsageRows(payload);
+    return;
+  }
+
+  const localRows: IngredientUsageRow[] = payload.map((item, index) => ({
+    ...item,
+    id: String(Date.now() + index),
   }));
   setLocalList("usage", user, [...localRows, ...getLocalList<IngredientUsageRow>("usage", user)]);
 }
@@ -78,34 +72,36 @@ export async function logIngredientUsage(username: string, ingredients: Ingredie
 export async function fetchIngredientUsage(username: string): Promise<IngredientUsageRow[]> {
   const user = username.trim();
 
-  if (isFirebaseConfigured()) {
-    const snap = await getDocs(
-      query(collection(getDb(), COLLECTIONS.ingredientUsage), where("username", "==", user)),
-    );
-    const remote = snap.docs.map((item) => {
-      const data = item.data();
-      return {
-        id: item.id,
-        username: String(data.username ?? user),
-        ingredient_name: String(data.ingredient_name ?? ""),
-        ingredient_key: String(data.ingredient_key ?? ""),
-        used_at: toIsoDate(data.used_at),
-      };
-    });
+  if (isSupabaseConfigured()) {
+    const { data, error } = await getSupabase()
+      .from(TABLES.ingredientUsage)
+      .select("id, username, ingredient_name, ingredient_key, used_at")
+      .eq("username", user)
+      .order("used_at", { ascending: false });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const remote: IngredientUsageRow[] = (data ?? []).map((row) => ({
+      id: String(row.id),
+      username: String(row.username ?? user),
+      ingredient_name: String(row.ingredient_name ?? ""),
+      ingredient_key: String(row.ingredient_key ?? ""),
+      used_at: toIsoDate(row.used_at),
+    }));
 
     const local = getLocalList<IngredientUsageRow>("usage", user);
     const remoteKeys = new Set(remote.map((row) => `${row.ingredient_key}|${row.used_at}`));
     const missing = local.filter((row) => !remoteKeys.has(`${row.ingredient_key}|${row.used_at}`));
     if (missing.length > 0) {
-      await Promise.all(
-        missing.map((row) =>
-          addDoc(collection(getDb(), COLLECTIONS.ingredientUsage), {
-            username: user,
-            ingredient_name: row.ingredient_name,
-            ingredient_key: row.ingredient_key,
-            used_at: row.used_at,
-          }),
-        ),
+      await insertUsageRows(
+        missing.map((row) => ({
+          username: user,
+          ingredient_name: row.ingredient_name,
+          ingredient_key: row.ingredient_key,
+          used_at: row.used_at,
+        })),
       );
       return fetchIngredientUsage(user);
     }

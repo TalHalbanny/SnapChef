@@ -40,19 +40,14 @@ function translateAuthError(message: string, t: ReturnType<typeof useLanguage>["
   if (message.includes("Invalid email") || message.includes("Invalid username")) {
     return t("invalidCredentials");
   }
-  if (message.includes("Missing Firebase") || message.includes("Missing Supabase")) {
-    return t("missingFirebaseConfig");
+  if (message.includes("Missing Supabase")) {
+    return t("missingSupabaseConfig");
   }
-  if (
-    message.includes("row-level security") ||
-    message.includes("42501") ||
-    message.includes("permission-denied") ||
-    message.includes("Missing or insufficient permissions")
-  ) {
+  if (message.includes("row-level security") || message.includes("42501")) {
     return t("rlsBlocked");
   }
   if (/failed to fetch|networkerror|load failed|err_name_not_resolved/i.test(message)) {
-    return t("firebaseUnreachable");
+    return t("supabaseUnreachable");
   }
   return message;
 }

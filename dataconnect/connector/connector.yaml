@@ -1,5 +1,0 @@
-connectorId: snapchef
-generate:
-  javascriptSdk:
-    outputDir: ../../src/dataconnect-generated
-    package: "@snapchef/dataconnect"

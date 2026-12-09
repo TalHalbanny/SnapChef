@@ -1,12 +1,4 @@
-import {
-  addDoc,
-  collection,
-  getDocs,
-  limit,
-  query,
-  where,
-} from "firebase/firestore";
-import { COLLECTIONS, getDb, isFirebaseConfigured } from "./firebase";
+import { TABLES, getSupabase, isSupabaseConfigured } from "./supabase";
 
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "admin";
@@ -18,7 +10,7 @@ export interface AuthUser {
   userName: string;
 }
 
-export type FirestoreUser = {
+export type UserRow = {
   id: string;
   username: string;
   email: string;
@@ -42,7 +34,7 @@ type LocalUser = {
   password: string;
 };
 
-function toAuthUser(row: Pick<FirestoreUser, "username" | "email">) {
+function toAuthUser(row: Pick<UserRow, "username" | "email">) {
   return {
     user: {
       email: row.email,
@@ -113,9 +105,9 @@ function loginLocally({ username, password }: LoginParams) {
   return toAuthUser(user);
 }
 
-function mapUserDoc(id: string, data: Record<string, unknown>): FirestoreUser {
+function mapUserRow(data: Record<string, unknown>): UserRow {
   return {
-    id,
+    id: String(data.id ?? ""),
     username: String(data.username ?? ""),
     email: String(data.email ?? ""),
     password: String(data.password ?? ""),
@@ -123,11 +115,17 @@ function mapUserDoc(id: string, data: Record<string, unknown>): FirestoreUser {
 }
 
 async function findUserByField(field: "username" | "email", value: string) {
-  const snap = await getDocs(
-    query(collection(getDb(), COLLECTIONS.users), where(field, "==", value), limit(1)),
-  );
-  const doc = snap.docs[0];
-  return doc ? mapUserDoc(doc.id, doc.data()) : null;
+  const { data, error } = await getSupabase()
+    .from(TABLES.users)
+    .select("id, username, email, password")
+    .eq(field, value)
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return data ? mapUserRow(data) : null;
 }
 
 async function findRemoteUser(identifier: string) {
@@ -148,18 +146,25 @@ async function createRemoteUser({ userName, email, password }: RegisterParams) {
     throw new Error("User already registered with this email");
   }
 
-  const created = await addDoc(collection(getDb(), COLLECTIONS.users), {
-    username,
-    email: normalizedEmail,
-    password,
-  });
+  const { data, error } = await getSupabase()
+    .from(TABLES.users)
+    .insert({ username, email: normalizedEmail, password })
+    .select("id, username, email, password")
+    .single();
 
-  return { id: created.id, username, email: normalizedEmail, password };
+  if (error) {
+    if (isDuplicateUserError(error.message)) {
+      throw new Error("User already registered with this email");
+    }
+    throw new Error(error.message);
+  }
+
+  return mapUserRow(data);
 }
 
 export const authService = {
   ensureAdminUser: async () => {
-    if (!isFirebaseConfigured()) {
+    if (!isSupabaseConfigured()) {
       ensureLocalAdmin();
       return;
     }
@@ -184,7 +189,7 @@ export const authService = {
   },
 
   register: async ({ userName, email, password }: RegisterParams) => {
-    if (!isFirebaseConfigured()) {
+    if (!isSupabaseConfigured()) {
       return registerLocally({ userName, email, password });
     }
 
@@ -193,7 +198,7 @@ export const authService = {
   },
 
   login: async ({ username, password }: LoginParams) => {
-    if (!isFirebaseConfigured()) {
+    if (!isSupabaseConfigured()) {
       return loginLocally({ username, password });
     }
 
@@ -205,10 +210,3 @@ export const authService = {
     return toAuthUser(row);
   },
 };
-
-export async function getRemoteUser(username: string) {
-  if (!isFirebaseConfigured()) {
-    return null;
-  }
-  return findRemoteUser(username.trim());
-}
